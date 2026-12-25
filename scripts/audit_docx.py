@@ -42,11 +42,30 @@ def audit_docx(path):
         for n in m.split(","):
             cited.add(int(n))
 
+    # 4. Check that all in-text citations in body and tables are superscript
+    non_sup_cites = []
+    cite_pat = re.compile(r"\[\d+(?:[,，\-–—]\s*\d+)*\]")
+    for p in tree.findall(".//w:body//w:p", ns):
+        ptxt = "".join(t.text for t in p.findall(".//w:t", ns) if t.text).strip()
+        if not ptxt or re.match(r"^\[\d+\]\s", ptxt):
+            continue
+        for r in p.findall(".//w:r", ns):
+            rtxt = "".join(t.text for t in r.findall(".//w:t", ns) if t.text)
+            if not rtxt:
+                continue
+            matches = cite_pat.findall(rtxt)
+            if matches:
+                va = r.find(".//w:rPr/w:vertAlign", ns)
+                val = va.attrib.get(f"{{{ns['w']}}}val") if va is not None else None
+                if val != "superscript":
+                    non_sup_cites.extend(matches)
+
     print(f"=== Audit: {path} ===")
     print(f"Page Size: w={w_dxa} dxa, h={h_dxa} dxa -> A4={is_a4}")
     print(f"Raw $ or ** leaks: {len(raw_md)} {raw_md[:3]}")
     print(f"Manual CN-EN/digit spaces in body: {len(cn_en_spaces)} {cn_en_spaces[:5]}")
     print(f"Body cited count={len(cited)}, Bibliography entries={len(ref_paras)}")
+    print(f"Non-superscript in-text citations: {len(non_sup_cites)} {non_sup_cites[:10]}")
 
 
 if __name__ == "__main__":
